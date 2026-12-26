@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Porte-Monnaie — Budget Mensuel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #ede9fe 0%, #faf5ff 45%, #ffedd5 100%);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      color: #1e1b4b;
+    }
+
+    /* Cadre type smartphone centré sur grand écran */
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100vh;
+      background-color: #fdfaff;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 20px 55px rgba(76, 29, 149, 0.16);
+    }
+
+    /* Animations de la mascotte */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes popReaction {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.12) rotate(-2deg); }
+      65% { transform: scale(0.96) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes bubbleIn {
+      0% { opacity: 0; transform: translateY(6px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes confettiBurst {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(var(--rot));
+      }
+    }
+
+    .sparkle-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      animation: confettiBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .mascot-float {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+
+    .mascot-pop {
+      animation: popReaction 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .bubble-animate {
+      animation: bubbleIn 0.3s ease-out;
+    }
+
+    /* Queue de la bulle de dialogue */
+    .speech-bubble {
+      position: relative;
+    }
+
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 10px 10px 0;
+      border-style: solid;
+      border-color: #ffffff transparent transparent;
+    }
+
+    /* Masquer les barres de défilement internes tout en gardant le scroll fluide */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Bouton actif de la barre inférieure */
+    .nav-btn.active {
+      color: #6d28d9;
+    }
+    .nav-btn.active .nav-pill {
+      background: linear-gradient(135deg, #ede9fe 0%, #ffedd5 100%);
+    }
+
+    /* Safe area pour iPhone */
+    .bottom-nav {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- EN-TÊTE -->
+    <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-violet-100 px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight bg-gradient-to-r from-violet-800 to-orange-500 bg-clip-text text-transparent">Mon Porte-Monnaie</h1>
+        <p class="text-xs font-medium text-violet-400" id="headerSubtitle">Budget mensuel • Décembre 2026</p>
+      </div>
+      <div id="headerBadge" class="px-3 py-1.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 transition-colors">
+        Solde : 120,50 €
+      </div>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="flex-1 px-4 pt-4 pb-28 space-y-4">
+      <!-- ===================================== -->
+      <!-- ONGLET 1 : ACCUEIL (LICORNE & SAISIE)  -->
+      <!-- ===================================== -->
+      <section id="tab-home" class="space-y-4">
+        <!-- Carte Mascotte Licorne Interactive -->
+        <div id="mascotCard" class="rounded-3xl p-4 bg-gradient-to-br from-violet-100 via-fuchsia-50 to-orange-100 border border-violet-200/80 shadow-sm flex flex-col items-center text-center transition-colors duration-300">
+          <!-- Bulle de dialogue -->
+          <div id="mascotBubble" class="speech-bubble bubble-animate w-full bg-white rounded-2xl px-4 py-3 shadow-sm border border-violet-100 mb-3">
+            <p id="mascotMessage" class="text-sm font-semibold text-violet-950 leading-snug">
+              Coucou ! Combien as-tu dépensé aujourd'hui ?
+            </p>
+            <p id="mascotSubMessage" class="text-xs text-violet-500 mt-1">
+              Entre le montant et la catégorie ci-dessous, je calcule tout pour toi.
+            </p>
+          </div>
+
+          <!-- Mascotte Licorne SVG vectorielle -->
+          <div id="mascotWrapper" class="mascot-float select-none cursor-pointer" title="Touche-moi !">
+            <svg id="mascotSvg" width="128" height="118" viewBox="0 0 140 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="hornGrad" x1="66" y1="8" x2="78" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fef08a"/>
+                  <stop offset="50%" stop-color="#fbbf24"/>
+                  <stop offset="100%" stop-color="#f97316"/>
+                </linearGradient>
+                <linearGradient id="maneGrad" x1="30" y1="22" x2="96" y2="86" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#7c3aed"/>
+                  <stop offset="50%" stop-color="#ec4899"/>
+                  <stop offset="100%" stop-color="#fb923c"/>
+                </linearGradient>
+                <linearGradient id="bodyGrad" x1="36" y1="36" x2="104" y2="106" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#f3e8ff"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Ombre au sol -->
+              <ellipse cx="70" cy="116" rx="38" ry="6.5" fill="#5b21b6" fill-opacity="0.14"/>
+
+              <!-- Queue multicolore -->
+              <path d="M98 86C116 82 126 68 118 58C113 52 108 60 112 66C106 72 100 74 96 76Z" fill="url(#maneGrad)" stroke="#6d28d9" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M98 86C114 90 122 80 119 72" stroke="#f97316" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- Corps rond tout doux -->
+              <ellipse id="mascotBody" cx="70" cy="88" rx="30" ry="23" fill="url(#bodyGrad)" stroke="#7c3aed" stroke-width="3"/>
+              <!-- Petits sabots dorés -->
+              <ellipse cx="52" cy="108" rx="8" ry="5" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+              <ellipse cx="88" cy="108" rx="8" ry="5" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+
+              <!-- Crinière arrière multicolore -->
+              <path d="M48 34C32 34 24 48 28 64C30 72 36 74 42 70C36 62 39 48 50 44Z" fill="#7c3aed" stroke="#5b21b6" stroke-width="2"/>
+              <path d="M44 46C34 50 30 62 36 74C40 80 46 78 48 72" fill="#f97316" opacity="0.9"/>
+              <path d="M42 54C36 60 35 68 41 76" stroke="#f472b6" stroke-width="4" stroke-linecap="round"/>
+
+              <!-- Oreilles -->
+              <path d="M48 34L42 18L58 28Z" fill="#ffffff" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M49 31L46 22L54 28Z" fill="#fbcfe8"/>
+              <path d="M88 34L94 18L78 28Z" fill="#ffffff" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M87 31L90 22L82 28Z" fill="#fbcfe8"/>
+
+              <!-- Corne dorée brillante -->
+              <path d="M62 28L69 5L76 28Z" fill="url(#hornGrad)" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M64.5 22L73.5 19" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+              <path d="M66.5 15L72 13" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+
+              <!-- Tête -->
+              <ellipse id="mascotHead" cx="70" cy="52" rx="28" ry="24" fill="url(#bodyGrad)" stroke="#7c3aed" stroke-width="3"/>
+
+              <!-- Mèche avant multicolore -->
+              <path d="M52 30C60 22 76 22 86 30C80 34 72 32 66 36C60 32 54 36 50 38Z" fill="url(#maneGrad)" stroke="#6d28d9" stroke-width="1.8" stroke-linejoin="round"/>
+
+              <!-- Joues roses/corail -->
+              <ellipse cx="48" cy="58" rx="6" ry="3.5" fill="#fdba74" fill-opacity="0.75"/>
+              <ellipse cx="92" cy="58" rx="6" ry="3.5" fill="#fdba74" fill-opacity="0.75"/>
+
+              <!-- Yeux joyeux -->
+              <g id="mascotEyesHappy">
+                <circle cx="56" cy="50" r="5" fill="#1e1b4b"/>
+                <circle cx="54.2" cy="48.2" r="2" fill="#ffffff"/>
+                <circle cx="58" cy="51.8" r="1" fill="#f9a8d4"/>
+                <circle cx="84" cy="50" r="5" fill="#1e1b4b"/>
+                <circle cx="82.2" cy="48.2" r="2" fill="#ffffff"/>
+                <circle cx="86" cy="51.8" r="1" fill="#f9a8d4"/>
+              </g>
+
+              <!-- Yeux attentifs / inquiets -->
+              <g id="mascotEyesWorried" style="display:none;">
+                <path d="M49 44L60 47" stroke="#1e1b4b" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M91 44L80 47" stroke="#1e1b4b" stroke-width="2.8" stroke-linecap="round"/>
+                <circle cx="56" cy="52" r="4.5" fill="#1e1b4b"/>
+                <circle cx="54.5" cy="50.5" r="1.5" fill="#ffffff"/>
+                <circle cx="84" cy="52" r="4.5" fill="#1e1b4b"/>
+                <circle cx="82.5" cy="50.5" r="1.5" fill="#ffffff"/>
+                <!-- Petite goutte -->
+                <path d="M97 41C97 41 101.5 46 101.5 49C101.5 51.5 99.5 53.5 97 53.5C94.5 53.5 92.5 51.5 92.5 49C92.5 46 97 41 97 41Z" fill="#fb923c"/>
+              </g>
+
+              <!-- Bouches -->
+              <path id="mascotMouthHappy" d="M63 60C66.5 64.5 73.5 64.5 77 60" stroke="#4c1d95" stroke-width="2.8" stroke-linecap="round"/>
+              <path id="mascotMouthTight" d="M64 62H76" stroke="#4c1d95" stroke-width="2.8" stroke-linecap="round" style="display:none;"/>
+              <path id="mascotMouthSad" d="M63 65C66.5 59.5 73.5 59.5 77 65" stroke="#4c1d95" stroke-width="2.8" stroke-linecap="round" style="display:none;"/>
+
+              <!-- Étoiles scintillantes autour de la licorne (visible si confortable) -->
+              <g id="mascotCash">
+                <path d="M22 28L24 33L29 35L24 37L22 42L20 37L15 35L20 33Z" fill="#f59e0b"/>
+                <path d="M114 26L115.5 30L119.5 31.5L115.5 33L114 37L112.5 33L108.5 31.5L112.5 30Z" fill="#7c3aed"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Solde restant mis en avant -->
+          <div class="w-full mt-1 pt-3 border-t border-violet-200/60 flex items-center justify-between px-1">
+            <div class="text-left">
+              <p class="text-[11px] uppercase tracking-wider font-bold text-violet-600/80">Reste dans le porte-monnaie</p>
+              <p id="homeBalanceValue" class="text-2xl font-extrabold text-violet-800">120,50 €</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] uppercase tracking-wider font-bold text-orange-600/80">Dépensé</p>
+              <p id="homeSpentPct" class="text-base font-bold text-orange-600">94,3 %</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formulaire de saisie rapide -->
+        <form id="quickExpenseForm" class="bg-white rounded-3xl p-4 shadow-sm border border-violet-100 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-violet-950">Saisie rapide du jour</h2>
+            <span class="text-[11px] font-semibold text-orange-700 bg-orange-50 border border-orange-100 px-2.5 py-0.5 rounded-full">Instantané</span>
+          </div>
+
+          <div>
+            <label for="expenseAmount" class="block text-xs font-semibold text-violet-800 mb-1">Montant dépensé (€)</label>
+            <div class="relative">
+              <input type="number" step="0.01" min="0" inputmode="decimal" id="expenseAmount" placeholder="0,00"
+                class="w-full rounded-2xl border border-violet-200 bg-violet-50/40 px-4 py-3 pr-10 text-lg font-extrabold text-violet-950 placeholder:text-violet-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:bg-white transition">
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-violet-400 text-base font-extrabold">€</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-violet-800 mb-1.5">Catégorie</label>
+            <input type="hidden" id="expenseCategory" value="Alimentation">
+            <div id="categoryButtons" class="space-y-2">
+              <button type="button" data-cat="Alimentation"
+                class="category-btn w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border-2 border-violet-500 bg-violet-100/80 text-violet-950 text-sm font-bold transition">
+                <span>🛒 Alimentation</span>
+                <span class="cat-check text-violet-600 text-xs font-extrabold">✓</span>
+              </button>
+              <button type="button" data-cat="Transport"
+                class="category-btn w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border border-violet-200 bg-violet-50/40 text-violet-900 text-sm font-semibold hover:bg-violet-50 transition">
+                <span>🚗 Transport</span>
+                <span class="cat-check text-violet-600 text-xs font-extrabold hidden">✓</span>
+              </button>
+              <button type="button" data-cat="Santé"
+                class="category-btn w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border border-violet-200 bg-violet-50/40 text-violet-900 text-sm font-semibold hover:bg-violet-50 transition">
+                <span>💊 Santé</span>
+                <span class="cat-check text-violet-600 text-xs font-extrabold hidden">✓</span>
+              </button>
+              <button type="button" data-cat="Frais divers"
+                class="category-btn w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border border-violet-200 bg-violet-50/40 text-violet-900 text-sm font-semibold hover:bg-violet-50 transition">
+                <span>🧾 Frais divers</span>
+                <span class="cat-check text-violet-600 text-xs font-extrabold hidden">✓</span>
+              </button>
+              <button type="button" data-cat="Loisir/Sortie/Shopping"
+                class="category-btn w-full flex items-center justify-between px-4 py-2.5 rounded-2xl border border-violet-200 bg-violet-50/40 text-violet-900 text-sm font-semibold hover:bg-violet-50 transition">
+                <span>🛍️ Loisir/Sortie/Shopping</span>
+                <span class="cat-check text-violet-600 text-xs font-extrabold hidden">✓</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="expenseNote" class="block text-xs font-semibold text-violet-800 mb-1">Note (optionnel)</label>
+            <input type="text" id="expenseNote" placeholder="Ex : Boulangerie, plein d'essence..."
+              class="w-full rounded-2xl border border-violet-100 bg-violet-50/30 px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:bg-white transition">
+          </div>
+
+          <button type="submit" id="addExpenseBtn"
+            class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-orange-500 hover:from-violet-700 hover:to-orange-600 active:scale-[0.98] text-white font-bold text-base shadow-lg shadow-violet-500/25 transition flex items-center justify-center gap-2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Ajouter la dépense
+          </button>
+        </form>
+
+        <!-- Historique des dernières dépenses ajoutées -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-800">Dernières dépenses ajoutées</h2>
+            <span id="historyCount" class="text-xs font-semibold text-slate-400">0</span>
+          </div>
+          <div id="historyList" class="space-y-2">
+            <!-- Généré en JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- ONGLET 2 : BUDGET (POSTES MODIFIABLES) -->
+      <!-- ===================================== -->
+      <section id="tab-budget" class="space-y-4 hidden">
+        <!-- Barre de progression globale -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-violet-100">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-500">Part des revenus dépensée</span>
+            <span id="budgetPctLabel" class="text-sm font-extrabold text-violet-700">94,3 %</span>
+          </div>
+          <div class="w-full h-3.5 bg-violet-100/70 rounded-full overflow-hidden">
+            <div id="budgetProgressBar" class="h-full bg-gradient-to-r from-violet-600 to-orange-500 rounded-full transition-all duration-500" style="width: 94.3%;"></div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500 mt-2">
+            <span>Dépenses : <strong id="budgetTotalExp" class="text-violet-900">1 989,50 €</strong></span>
+            <span>Revenus : <strong id="budgetTotalInc" class="text-violet-900">2 110,00 €</strong></span>
+          </div>
+        </div>
+
+        <!-- Revenus mensuels -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-emerald-700 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              Revenus mensuels
+            </h2>
+            <button type="button" id="addIncomeRowBtn"
+              class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 transition">
+              + Ajouter
+            </button>
+          </div>
+          <div id="incomeFields" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Dépenses mensuelles -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-rose-700 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              Dépenses mensuelles
+            </h2>
+            <button type="button" id="addExpenseRowBtn"
+              class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition">
+              + Ajouter
+            </button>
+          </div>
+          <div id="expenseFields" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Dépense Anticipable -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-orange-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-orange-700 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                Dépense Anticipable
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">Prévoyez un montant et le mois de prélèvement</p>
+            </div>
+            <button type="button" id="addAnticipatedRowBtn"
+              class="px-2.5 py-1 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold border border-orange-200 transition shrink-0">
+              + Ajouter
+            </button>
+          </div>
+          <div id="anticipatedFields" class="space-y-2.5"></div>
+          <div id="anticipatedTotalRow" class="hidden mt-3 pt-2.5 border-t border-orange-100 flex justify-between items-center text-xs">
+            <span class="font-semibold text-slate-500">Total des dépenses anticipées</span>
+            <span id="anticipatedTotalValue" class="font-extrabold text-orange-700">0,00 €</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- ONGLET 3 : BILAN (SYNTHÈSE & EXPORT)   -->
+      <!-- ===================================== -->
+      <section id="tab-summary" class="space-y-4 hidden">
+        <!-- Cartes KPI -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-violet-100">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-violet-600">Revenus</p>
+            <p id="kpiIncome" class="text-lg font-extrabold text-violet-950 mt-1">2 110,00 €</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-orange-100">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-orange-600">Dépenses</p>
+            <p id="kpiExpense" class="text-lg font-extrabold text-violet-950 mt-1">1 989,50 €</p>
+          </div>
+        </div>
+
+        <div id="kpiBalanceCard" class="rounded-3xl p-4 bg-gradient-to-r from-violet-700 via-purple-600 to-orange-500 text-white shadow-md flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-white/85">Solde restant ce mois</p>
+            <p id="kpiBalance" class="text-3xl font-extrabold mt-0.5">120,50 €</p>
+          </div>
+          <div class="text-right bg-white/15 rounded-2xl px-3 py-2">
+            <p class="text-[10px] font-semibold uppercase text-white/85">Taux dépensé</p>
+            <p id="kpiPct" class="text-base font-extrabold">94,3 %</p>
+          </div>
+        </div>
+
+        <!-- Jauge du % dépensé + Graphique en anneau SVG -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-violet-100">
+          <h2 class="text-sm font-bold text-violet-950 mb-3">Répartition visuelle des dépenses</h2>
+          <div class="flex items-center justify-center mb-4">
+            <div class="relative w-44 h-44">
+              <svg id="donutChart" viewBox="0 0 120 120" class="w-full h-full -rotate-90"></svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-violet-400">Dépensé</span>
+                <span id="donutCenterPct" class="text-xl font-extrabold text-violet-900">94,3 %</span>
+              </div>
+            </div>
+          </div>
+          <div id="breakdownList" class="space-y-3"></div>
+        </div>
+
+        <!-- Exports CSV & JSON -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-violet-100 space-y-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-violet-950">Exporter mes données</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Téléchargez votre budget au format Excel (CSV) ou sauvegarde complète (JSON).</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="exportCsvBtn"
+              class="py-3 rounded-2xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              Export CSV
+            </button>
+            <button type="button" id="exportJsonBtn"
+              class="py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              Export JSON
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BARRE DE NAVIGATION FIXE EN BAS -->
+    <nav class="bottom-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 pt-2 flex justify-around z-30">
+      <button type="button" class="nav-btn active flex flex-col items-center gap-0.5 text-slate-500 w-24 py-1" data-tab="home">
+        <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path>
+          </svg>
+        </span>
+        <span class="text-[11px] font-bold">Accueil</span>
+      </button>
+
+      <button type="button" class="nav-btn flex flex-col items-center gap-0.5 text-slate-500 w-24 py-1" data-tab="budget">
+        <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <line x1="2" y1="10" x2="22" y2="10"></line>
+          </svg>
+        </span>
+        <span class="text-[11px] font-bold">Budget</span>
+      </button>
+
+      <button type="button" class="nav-btn flex flex-col items-center gap-0.5 text-slate-500 w-24 py-1" data-tab="summary">
+        <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 20V10"></path>
+            <path d="M12 20V4"></path>
+            <path d="M6 20v-6"></path>
+          </svg>
+        </span>
+        <span class="text-[11px] font-bold">Bilan</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "mon_portemonnaie_budget_v1";
+
+    // Données initiales exactes issues de "Budget mensuel-M.xlsx"
+    const DEFAULT_STATE = {
+      incomes: [
+        { name: "SALAIRE", amount: 2110 },
+        { name: "SCI", amount: 0 },
+        { name: "REMBOURSEMENTS DR", amount: 0 },
+        { name: "DIVERS", amount: 0 }
+      ],
+      expenses: [
+        { name: "Location/Prêt immobilier", amount: 0 },
+        { name: "Électricité", amount: 75 },
+        { name: "Gazoil", amount: 240 },
+        { name: "Téléphone portable", amount: 90 },
+        { name: "Courses", amount: 0 },
+        { name: "Pellets", amount: 38.5 },
+        { name: "PRÊT AUTO", amount: 641 },
+        { name: "PRÊT PERSO", amount: 277 },
+        { name: "Cartes de crédit", amount: 0 },
+        { name: "Assurance automobile", amount: 205 },
+        { name: "Soins personnels", amount: 0 },
+        { name: "EPARGNE", amount: 130 },
+        { name: "EAU", amount: 30 },
+        { name: "IMPOTS", amount: 263 },
+        { name: "Dépense diverse", amount: 0 }
+      ],
+      anticipated: [],
+      history: []
+    };
+
+    const MONTHS_FR = [
+      "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+      "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"
+    ];
+
+    const BAR_COLORS = [
+      "#7c3aed", "#f97316", "#a855f7", "#fb923c", "#6d28d9",
+      "#f59e0b", "#c026d3", "#ea580c", "#8b5cf6", "#ec4899"
+    ];
+
+    const $ = (id) => document.getElementById(id);
+
+    function cloneDefaults() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefaults();
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.incomes) && Array.isArray(parsed.expenses)) {
+          return {
+            incomes: parsed.incomes,
+            expenses: parsed.expenses,
+            anticipated: Array.isArray(parsed.anticipated) ? parsed.anticipated : [],
+            history: Array.isArray(parsed.history) ? parsed.history : []
+          };
+        }
+      } catch (e) {
+        console.warn("Impossible de charger l'état local :", e);
+      }
+      return cloneDefaults();
+    }
+
+    let state = loadState();
+    // Met à jour le visage, les couleurs et la bulle de la licorne
+    function updateMascotMood(balance, customMsg = null, customSub = null) {
+      const card = $("mascotCard");
+      const eyesHappy = $("mascotEyesHappy");
+      const eyesWorried = $("mascotEyesWorried");
+      const mouthHappy = $("mascotMouthHappy");
+      const mouthTight = $("mascotMouthTight");
+      const mouthSad = $("mascotMouthSad");
+      const cash = $("mascotCash");
+
+      card.classList.remove(
+        "from-violet-100", "via-fuchsia-50", "to-orange-100", "border-violet-200/80",
+        "from-amber-50", "via-orange-50", "to-violet-100", "border-amber-200",
+        "from-rose-50", "via-orange-50", "to-purple-100", "border-rose-200"
+      );
+
+      if (balance < 0) {
+        // Solde négatif : inquiète
+        card.classList.add("from-rose-50", "via-orange-50", "to-purple-100", "border-rose-200");
+        eyesHappy.style.display = "none";
+        eyesWorried.style.display = "block";
+        mouthHappy.style.display = "none";
+        mouthTight.style.display = "none";
+        mouthSad.style.display = "block";
+        cash.style.display = "none";
+      } else if (balance < 100) {
+        // Solde serré (< 100 €) : attentive
+        card.classList.add("from-amber-50", "via-orange-50", "to-violet-100", "border-amber-200");
+        eyesHappy.style.display = "block";
+        eyesWorried.style.display = "none";
+        mouthHappy.style.display = "none";
+        mouthTight.style.display = "block";
+        mouthSad.style.display = "none";
+        cash.style.display = "none";
+      } else {
+        // Solde confortable (>= 100 €) : joyeuse
+        card.classList.add("from-violet-100", "via-fuchsia-50", "to-orange-100", "border-violet-200/80");
+        eyesHappy.style.display = "block";
+        eyesWorried.style.display = "none";
+        mouthHappy.style.display = "block";
+        mouthTight.style.display = "none";
+        mouthSad.style.display = "none";
+        cash.style.display = "block";
+      }
+
+      if (customMsg !== null) {
+        $("mascotMessage").textContent = customMsg;
+        $("mascotSubMessage").textContent = customSub || "";
+        const bubble = $("mascotBubble");
+        bubble.classList.remove("bubble-animate");
+        void bubble.offsetWidth;
+        bubble.classList.add("bubble-animate");
+
+        const wrapper = $("mascotWrapper");
+        wrapper.classList.remove("mascot-pop");
+        void wrapper.offsetWidth;
+        wrapper.classList.add("mascot-pop");
+      }
+    }
+
+    // Petites étoiles/confettis violettes et oranges lors d'une saisie
+    function triggerSparkles(anchorEl) {
+      if (!anchorEl) return;
+      const rect = anchorEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const colors = ["#7c3aed", "#f97316", "#ec4899", "#fbbf24", "#a855f7"];
+
+      for (let i = 0; i < 14; i++) {
+        const dot = document.createElement("span");
+        dot.className = "sparkle-particle";
+        const angle = (Math.PI * 2 * i) / 14 + (Math.random() * 0.35);
+        const dist = 48 + Math.random() * 58;
+        dot.style.left = `${cx}px`;
+        dot.style.top = `${cy}px`;
+        dot.style.width = `${6 + Math.random() * 5}px`;
+        dot.style.height = dot.style.width;
+        dot.style.borderRadius = i % 2 === 0 ? "50%" : "2px";
+        dot.style.backgroundColor = colors[i % colors.length];
+        dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        dot.style.setProperty("--dy", `${Math.sin(angle) * dist - 20}px`);
+        dot.style.setProperty("--rot", `${Math.round(Math.random() * 360)}deg`);
+        document.body.appendChild(dot);
+        setTimeout(() => dot.remove(), 950);
+      }
+    }
+
+    function populateCategorySelect() {
+      // Les 5 catégories fixes sont affichées en lignes cliquables dans l'onglet Accueil
+      const buttons = document.querySelectorAll(".category-btn");
+      const hiddenInput = $("expenseCategory");
+      if (!buttons.length || !hiddenInput) return;
+
+      const activeCat = hiddenInput.value || "Alimentation";
+      buttons.forEach((btn) => {
+        const isActive = btn.dataset.cat === activeCat;
+        btn.classList.toggle("border-2", isActive);
+        btn.classList.toggle("border-violet-500", isActive);
+        btn.classList.toggle("bg-violet-100/80", isActive);
+        btn.classList.toggle("font-bold", isActive);
+        btn.classList.toggle("border", !isActive);
+        btn.classList.toggle("border-violet-200", !isActive);
+        btn.classList.toggle("bg-violet-50/40", !isActive);
+        btn.classList.toggle("font-semibold", !isActive);
+        const check = btn.querySelector(".cat-check");
+        if (check) check.classList.toggle("hidden", !isActive);
+      });
+    }
+
+    document.querySelectorAll(".category-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("expenseCategory").value = btn.dataset.cat;
+        populateCategorySelect();
+      });
+    });
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Impossible de sauvegarder localement :", e);
+      }
+    }
+
+    function formatEuro(val) {
+      const num = Number(val) || 0;
+      return num.toLocaleString("fr-FR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    function formatPct(val) {
+      return (Number(val) || 0).toLocaleString("fr-FR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      }) + " %";
+    }
+
+    function getCurrentMonthName() {
+      return MONTHS_FR[new Date().getMonth()];
+    }
+
+    function getTotals() {
+      const currentMonth = getCurrentMonthName();
+      const totalIncome = state.incomes.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+      const baseExpense = state.expenses.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+      const anticipatedThisMonth = state.anticipated
+        .filter((item) => item.month === currentMonth)
+        .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+      const totalExpense = baseExpense + anticipatedThisMonth;
+      const balance = totalIncome - totalExpense;
+      const pct = totalIncome > 0 ? (totalExpense / totalIncome) * 100 : (totalExpense > 0 ? 100 : 0);
+      return { totalIncome, baseExpense, anticipatedThisMonth, totalExpense, balance, pct };
+    }
+
+    function renderBudgetFields() {
+      const incContainer = $("incomeFields");
+      incContainer.innerHTML = "";
+      state.incomes.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2";
+        row.innerHTML = `
+          <input type="text" value="${item.name.replace(/"/g, '&quot;')}" data-type="income" data-idx="${idx}" aria-label="Titre du revenu"
+            class="budget-name-input flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+          <div class="relative w-24 shrink-0">
+            <input type="number" step="0.01" min="0" value="${item.amount}" data-type="income" data-idx="${idx}"
+              class="budget-input w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 pr-6 text-right text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">€</span>
+          </div>
+          <button type="button" data-type="income" data-idx="${idx}" title="Supprimer cette ligne"
+            class="delete-budget-row-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+          </button>
+        `;
+        incContainer.appendChild(row);
+      });
+
+      const expContainer = $("expenseFields");
+      expContainer.innerHTML = "";
+      state.expenses.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2";
+        row.innerHTML = `
+          <input type="text" value="${item.name.replace(/"/g, '&quot;')}" data-type="expense" data-idx="${idx}" aria-label="Titre de la dépense"
+            class="budget-name-input flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition">
+          <div class="relative w-24 shrink-0">
+            <input type="number" step="0.01" min="0" value="${item.amount}" data-type="expense" data-idx="${idx}"
+              class="budget-input w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 pr-6 text-right text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500">
+            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">€</span>
+          </div>
+          <button type="button" data-type="expense" data-idx="${idx}" title="Supprimer cette ligne"
+            class="delete-budget-row-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+          </button>
+        `;
+        expContainer.appendChild(row);
+      });
+
+      document.querySelectorAll(".budget-name-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const type = e.target.dataset.type;
+          const idx = Number(e.target.dataset.idx);
+          const newName = e.target.value;
+          if (type === "income") {
+            state.incomes[idx].name = newName;
+          } else {
+            const oldName = state.expenses[idx].name;
+            state.expenses[idx].name = newName;
+            // Synchroniser l'historique des dépenses si la catégorie est renommée
+            if (oldName !== newName) {
+              state.history.forEach((h) => {
+                if (h.category === oldName) h.category = newName;
+              });
+            }
+          }
+          saveState();
+          populateCategorySelect();
+          renderUI(false);
+        });
+      });
+
+      document.querySelectorAll(".budget-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const type = e.target.dataset.type;
+          const idx = Number(e.target.dataset.idx);
+          const val = Math.max(0, parseFloat(e.target.value) || 0);
+          if (type === "income") state.incomes[idx].amount = val;
+          else state.expenses[idx].amount = val;
+          saveState();
+          renderUI(false);
+        });
+      });
+
+      document.querySelectorAll(".delete-budget-row-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const type = btn.dataset.type;
+          const idx = Number(btn.dataset.idx);
+          if (type === "income") {
+            state.incomes.splice(idx, 1);
+          } else {
+            state.expenses.splice(idx, 1);
+          }
+          saveState();
+          renderUI(true);
+        });
+      });
+
+      renderAnticipatedFields();
+    }
+
+    function updateAnticipatedTotal() {
+      const total = state.anticipated.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+      const totalRow = $("anticipatedTotalRow");
+      const totalVal = $("anticipatedTotalValue");
+      if (state.anticipated.length > 0) {
+        totalRow.classList.remove("hidden");
+        totalVal.textContent = formatEuro(total);
+      } else {
+        totalRow.classList.add("hidden");
+      }
+    }
+
+    function renderAnticipatedFields() {
+      const container = $("anticipatedFields");
+      if (!container) return;
+      container.innerHTML = "";
+
+      if (!state.anticipated.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Aucune dépense anticipée pour le moment.</p>`;
+        updateAnticipatedTotal();
+        return;
+      }
+
+      state.anticipated.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "rounded-2xl border border-orange-100 bg-orange-50/40 p-2.5 space-y-2";
+        const monthOptions = MONTHS_FR.map((m) =>
+          `<option value="${m}" ${item.month === m ? "selected" : ""}>${m}</option>`
+        ).join("");
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <input type="text" value="${(item.name || "").replace(/"/g, '&quot;')}" data-idx="${idx}" placeholder="Ex : Taxe foncière, Révision auto..."
+              aria-label="Nom de la dépense anticipable"
+              class="anticipated-name-input flex-1 min-w-0 rounded-xl border border-orange-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-400 transition">
+            <button type="button" data-idx="${idx}" title="Supprimer cette dépense anticipable"
+              class="delete-anticipated-btn p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <select data-idx="${idx}" aria-label="Mois de prélèvement"
+              class="anticipated-month-select flex-1 rounded-xl border border-orange-200/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-orange-800 focus:outline-none focus:ring-2 focus:ring-orange-400 transition">
+              ${monthOptions}
+            </select>
+            <div class="relative w-28 shrink-0">
+              <input type="number" step="0.01" min="0" value="${item.amount}" data-idx="${idx}"
+                aria-label="Montant anticipé"
+                class="anticipated-amount-input w-full rounded-xl border border-orange-200/80 bg-white px-2.5 py-1.5 pr-6 text-right text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-400">
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">€</span>
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      document.querySelectorAll(".anticipated-name-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          state.anticipated[idx].name = e.target.value;
+          saveState();
+        });
+      });
+
+      document.querySelectorAll(".anticipated-month-select").forEach((sel) => {
+        sel.addEventListener("change", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          state.anticipated[idx].month = e.target.value;
+          saveState();
+          renderUI(false);
+        });
+      });
+
+      document.querySelectorAll(".anticipated-amount-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          state.anticipated[idx].amount = Math.max(0, parseFloat(e.target.value) || 0);
+          saveState();
+          updateAnticipatedTotal();
+          renderUI(false);
+        });
+      });
+
+      document.querySelectorAll(".delete-anticipated-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.idx);
+          state.anticipated.splice(idx, 1);
+          saveState();
+          renderAnticipatedFields();
+          renderUI(false);
+        });
+      });
+
+      updateAnticipatedTotal();
+    }
+
+    function renderHistory() {
+      const list = $("historyList");
+      $("historyCount").textContent = state.history.length;
+      if (!state.history.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">Aucune dépense ajoutée aujourd'hui.</p>`;
+        return;
+      }
+
+      list.innerHTML = "";
+      state.history.slice(0, 12).forEach((entry) => {
+        const item = document.createElement("div");
+        item.className = "flex items-center justify-between bg-slate-50 rounded-2xl px-3 py-2.5 border border-slate-100";
+        item.innerHTML = `
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-bold text-slate-800 truncate">${entry.category}</p>
+            <p class="text-[11px] text-slate-500 truncate">${entry.date}${entry.note ? " • " + entry.note : ""}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-extrabold text-rose-600">- ${formatEuro(entry.amount)}</span>
+            <button type="button" data-id="${entry.id}" class="delete-history-btn p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Supprimer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+
+      document.querySelectorAll(".delete-history-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          const entry = state.history.find((h) => h.id === id);
+          if (!entry) return;
+          const cat = state.expenses.find((e) => e.name === entry.category);
+          if (cat) {
+            cat.amount = Math.max(0, Number((cat.amount - entry.amount).toFixed(2)));
+          }
+          state.history = state.history.filter((h) => h.id !== id);
+          saveState();
+          renderBudgetFields();
+          renderUI(false);
+          const { balance } = getTotals();
+          updateMascotMood(
+            balance,
+            `Dépense annulée (+${formatEuro(entry.amount)}).`,
+            `Il te reste maintenant ${formatEuro(balance)} dans ton porte-monnaie.`
+          );
+        });
+      });
+    }
+
+    function renderBreakdown(totalExpense) {
+      const container = $("breakdownList");
+      const donut = $("donutChart");
+      const currentMonth = getCurrentMonthName();
+      const anticipatedItems = state.anticipated
+        .filter((e) => e.month === currentMonth && Number(e.amount) > 0)
+        .map((e) => ({ name: `${e.name} (Anticipé)`, amount: Number(e.amount) }));
+      const sorted = [...state.expenses, ...anticipatedItems]
+        .filter((e) => Number(e.amount) > 0)
+        .sort((a, b) => b.amount - a.amount);
+
+      const { pct } = getTotals();
+      $("donutCenterPct").textContent = formatPct(pct);
+
+      if (!sorted.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">Aucune dépense enregistrée.</p>`;
+        if (donut) {
+          donut.innerHTML = `<circle cx="60" cy="60" r="44" fill="none" stroke="#ede9fe" stroke-width="14"/>`;
+        }
+        return;
+      }
+
+      // Anneau SVG
+      if (donut) {
+        const radius = 44;
+        const circumference = 2 * Math.PI * radius;
+        let offset = 0;
+        let svgParts = `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="#f3e8ff" stroke-width="14"/>`;
+        sorted.forEach((exp, i) => {
+          const share = totalExpense > 0 ? exp.amount / totalExpense : 0;
+          const dash = share * circumference;
+          const color = BAR_COLORS[i % BAR_COLORS.length];
+          svgParts += `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="${color}" stroke-width="14" stroke-dasharray="${dash} ${circumference}" stroke-dashoffset="${-offset}" stroke-linecap="butt"/>`;
+          offset += dash;
+        });
+        donut.innerHTML = svgParts;
+      }
+
+      container.innerHTML = "";
+      sorted.forEach((exp, i) => {
+        const share = totalExpense > 0 ? (exp.amount / totalExpense) * 100 : 0;
+        const color = BAR_COLORS[i % BAR_COLORS.length];
+        const row = document.createElement("div");
+        row.innerHTML = `
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-semibold text-violet-950 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color:${color};"></span>
+              ${exp.name}
+            </span>
+            <span class="font-bold text-violet-950">${formatEuro(exp.amount)} <span class="text-slate-400 font-medium">(${formatPct(share)})</span></span>
+          </div>
+          <div class="w-full h-2 bg-violet-50 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${Math.min(100, share)}%; background-color:${color};"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderUI(rebuildInputs = true) {
+      const { totalIncome, totalExpense, balance, pct } = getTotals();
+
+      // Badge d'en-tête
+      const badge = $("headerBadge");
+      badge.textContent = `Solde : ${formatEuro(balance)}`;
+      badge.className = "px-3 py-1.5 rounded-full text-xs font-bold border transition-colors " + (
+        balance < 0
+          ? "bg-rose-50 text-rose-700 border-rose-200"
+          : balance < 100
+            ? "bg-amber-50 text-amber-700 border-amber-200"
+            : "bg-violet-50 text-violet-700 border-violet-200"
+      );
+
+      // Onglet Accueil
+      const balEl = $("homeBalanceValue");
+      balEl.textContent = formatEuro(balance);
+      balEl.className = "text-2xl font-extrabold " + (
+        balance < 0 ? "text-rose-600" : balance < 100 ? "text-amber-600" : "text-violet-800"
+      );
+      $("homeSpentPct").textContent = formatPct(pct);
+
+      // Onglet Budget
+      $("budgetPctLabel").textContent = formatPct(pct);
+      $("budgetTotalExp").textContent = formatEuro(totalExpense);
+      $("budgetTotalInc").textContent = formatEuro(totalIncome);
+      const bar = $("budgetProgressBar");
+      bar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      bar.className = "h-full rounded-full transition-all duration-500 " + (
+        pct > 100
+          ? "bg-rose-500"
+          : pct > 90
+            ? "bg-gradient-to-r from-amber-500 to-orange-500"
+            : "bg-gradient-to-r from-violet-600 to-orange-500"
+      );
+
+      // Onglet Bilan
+      $("kpiIncome").textContent = formatEuro(totalIncome);
+      $("kpiExpense").textContent = formatEuro(totalExpense);
+      $("kpiBalance").textContent = formatEuro(balance);
+      $("kpiPct").textContent = formatPct(pct);
+
+      const kpiCard = $("kpiBalanceCard");
+      kpiCard.className = "rounded-3xl p-4 text-white shadow-md flex items-center justify-between bg-gradient-to-r " + (
+        balance < 0
+          ? "from-rose-600 to-red-600"
+          : balance < 100
+            ? "from-amber-500 to-orange-500"
+            : "from-violet-700 via-purple-600 to-orange-500"
+      );
+
+      updateMascotMood(balance);
+      renderHistory();
+      renderBreakdown(totalExpense);
+      if (rebuildInputs) {
+        populateCategorySelect();
+        renderBudgetFields();
+      }
+    }
+
+    // Soumission de la saisie rapide
+    $("quickExpenseForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = parseFloat($("expenseAmount").value);
+      if (!amount || amount <= 0) {
+        updateMascotMood(
+          getTotals().balance,
+          "Oups ! Entre un montant supérieur à 0 €.",
+          "Par exemple : 15,50 € dans Courses ou Dépense divers."
+        );
+        $("expenseAmount").focus();
+        return;
+      }
+
+      const categoryName = $("expenseCategory").value;
+      const note = $("expenseNote").value.trim();
+      let cat = state.expenses.find((item) => item.name.toLowerCase() === categoryName.toLowerCase());
+      if (cat) {
+        cat.amount = Number((Number(cat.amount) + amount).toFixed(2));
+      } else {
+        // Si la catégorie n'existe pas encore dans l'onglet Budget, on la crée automatiquement
+        state.expenses.push({ name: categoryName, amount: Number(amount.toFixed(2)) });
+      }
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) +
+        " à " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+      state.history.unshift({
+        id: "tx-" + Date.now(),
+        category: categoryName,
+        amount,
+        note,
+        date: dateStr
+      });
+
+      saveState();
+      $("expenseAmount").value = "";
+      $("expenseNote").value = "";
+      renderUI(true);
+      triggerSparkles($("addExpenseBtn"));
+
+      const { balance } = getTotals();
+      if (balance < 0) {
+        updateMascotMood(
+          balance,
+          `Aïe ! J'ai ajouté ${formatEuro(amount)} (${categoryName}). Attention, il te reste ${formatEuro(balance)} dans ton porte-monnaie.`,
+          "Ton budget est dans le rouge pour ce mois-ci."
+        );
+      } else if (balance < 100) {
+        updateMascotMood(
+          balance,
+          `C'est noté : ${formatEuro(amount)} en ${categoryName}. Il te reste ${formatEuro(balance)} dans ton porte-monnaie.`,
+          "Le solde devient serré, garde un œil sur tes prochaines dépenses."
+        );
+      } else {
+        updateMascotMood(
+          balance,
+          `Super ! J'ai ajouté ${formatEuro(amount)} (${categoryName}). Il te reste ${formatEuro(balance)} dans ton porte-monnaie !`,
+          "Tu gères ton budget comme un chef."
+        );
+      }
+    });
+
+    // Interaction amusante au toucher de la mascotte
+    $("mascotWrapper").addEventListener("click", () => {
+      const { balance } = getTotals();
+      updateMascotMood(
+        balance,
+        `Il te reste actuellement ${formatEuro(balance)} dans ton porte-monnaie.`,
+        "Ajoute une dépense quand tu veux pour mettre ce montant à jour."
+      );
+    });
+
+    // Navigation entre onglets
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        $("tab-home").classList.toggle("hidden", target !== "home");
+        $("tab-budget").classList.toggle("hidden", target !== "budget");
+        $("tab-summary").classList.toggle("hidden", target !== "summary");
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    // Ajout dynamique de lignes dans Revenus / Dépenses
+    $("addIncomeRowBtn").addEventListener("click", () => {
+      state.incomes.push({ name: "Nouveau revenu", amount: 0 });
+      saveState();
+      renderUI(true);
+      const inputs = document.querySelectorAll('#incomeFields .budget-name-input');
+      if (inputs.length) {
+        inputs[inputs.length - 1].focus();
+        inputs[inputs.length - 1].select();
+      }
+    });
+
+    $("addExpenseRowBtn").addEventListener("click", () => {
+      state.expenses.push({ name: "Nouvelle dépense", amount: 0 });
+      saveState();
+      renderUI(true);
+      const inputs = document.querySelectorAll('#expenseFields .budget-name-input');
+      if (inputs.length) {
+        inputs[inputs.length - 1].focus();
+        inputs[inputs.length - 1].select();
+      }
+    });
+
+    // Ajout dynamique d'une dépense anticipable
+    $("addAnticipatedRowBtn").addEventListener("click", () => {
+      const currentMonth = MONTHS_FR[new Date().getMonth()];
+      state.anticipated.push({ name: "Nouvelle dépense anticipée", amount: 0, month: currentMonth });
+      saveState();
+      renderAnticipatedFields();
+      const inputs = document.querySelectorAll('#anticipatedFields .anticipated-name-input');
+      if (inputs.length) {
+        inputs[inputs.length - 1].focus();
+        inputs[inputs.length - 1].select();
+      }
+    });
+
+    // Export CSV pour Excel
+    $("exportCsvBtn").addEventListener("click", () => {
+      const { totalIncome, totalExpense, balance, pct } = getTotals();
+      const lines = [
+        ["Section", "Poste", "Montant (€)"],
+        ...state.incomes.map((i) => ["Revenu", i.name, i.amount.toFixed(2).replace(".", ",")]),
+        ["Synthèse", "TOTAL REVENUS", totalIncome.toFixed(2).replace(".", ",")],
+        [],
+        ...state.expenses.map((e) => ["Dépense", e.name, e.amount.toFixed(2).replace(".", ",")]),
+        ["Synthèse", "TOTAL DÉPENSES", totalExpense.toFixed(2).replace(".", ",")],
+        ["Synthèse", "SOLDE RESTANT", balance.toFixed(2).replace(".", ",")],
+        ["Synthèse", "POURCENTAGE DÉPENSÉ", pct.toFixed(1).replace(".", ",") + " %"]
+      ];
+
+      if (state.history.length) {
+        lines.push([], ["Historique", "Catégorie", "Montant (€)", "Date", "Note"]);
+        state.history.forEach((h) => {
+          lines.push(["Saisie rapide", h.category, h.amount.toFixed(2).replace(".", ","), h.date, h.note || ""]);
+        });
+      }
+
+      const csvContent = "\uFEFF" + lines.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Budget_Mensuel_Export.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Export JSON complet
+    $("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Budget_Mensuel_Sauvegarde.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Sous-titre dynamique avec le mois en cours
+    const monthLabel = new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    $("headerSubtitle").textContent = `Budget mensuel • ${monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1)}`;
+
+    // Initialisation
+    renderUI(true);
+  </script>
+</body>
+
+</html>
